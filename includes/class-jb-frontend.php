@@ -72,6 +72,8 @@ class JB_Frontend {
 				'title'        => $settings['board_title'],
 				'category'     => '',
 				'tag'          => '',
+				'featured'     => '',
+				'starred'      => '',
 				'theme'        => $settings['color_mode'],
 				'show_filters' => 'true',
 				'show_submit'  => ! empty( $settings['allow_public_submissions'] ) ? 'true' : 'false',
@@ -107,6 +109,16 @@ class JB_Frontend {
 		}
 		if ( ! empty( $tax_query ) ) {
 			$query_args['tax_query'] = $tax_query;
+		}
+
+		$featured_flag = strtolower( trim( (string) ( '' !== $atts['featured'] ? $atts['featured'] : $atts['starred'] ) ) );
+		if ( in_array( $featured_flag, array( '1', 'true', 'yes', 'only' ), true ) ) {
+			$query_args['meta_query'] = array(
+				array(
+					'key'   => '_jb_is_featured',
+					'value' => '1',
+				),
+			);
 		}
 
 		$posts           = get_posts( $query_args );
@@ -570,8 +582,31 @@ class JB_Frontend {
 				<input type="text" id="<?php echo esc_attr( $prefix . 'phone' ); ?>" name="contact_phone" />
 			</div>
 			<div class="jb-field">
-				<label for="<?php echo esc_attr( $prefix . 'deadline' ); ?>"><?php esc_html_e( 'Application Deadline', 'starlight-jobs' ); ?></label>
-				<input type="date" id="<?php echo esc_attr( $prefix . 'deadline' ); ?>" name="deadline" />
+				<?php
+				$max_days  = (int) JB_Settings::get( 'auto_archive_days' );
+				$today_ymd = current_time( 'Y-m-d' );
+				$max_ymd   = ( $max_days > 0 ) ? gmdate( 'Y-m-d', current_time( 'timestamp' ) + ( $max_days * DAY_IN_SECONDS ) ) : '';
+				?>
+				<label for="<?php echo esc_attr( $prefix . 'deadline_preset' ); ?>"><?php esc_html_e( 'Keep Job Active / Deadline', 'starlight-jobs' ); ?></label>
+				<select id="<?php echo esc_attr( $prefix . 'deadline_preset' ); ?>" name="deadline_preset" class="jb-deadline-preset">
+					<option value="default">
+						<?php
+						if ( 180 === $max_days ) {
+							esc_html_e( '6 months (Default)', 'starlight-jobs' );
+						} elseif ( $max_days > 0 ) {
+							/* translators: %d: number of days */
+							echo esc_html( sprintf( __( '%d days (Default)', 'starlight-jobs' ), $max_days ) );
+						} else {
+							esc_html_e( 'No automatic expiry (Default)', 'starlight-jobs' );
+						}
+						?>
+					</option>
+					<option value="30"><?php esc_html_e( '30 days', 'starlight-jobs' ); ?></option>
+					<option value="60"><?php esc_html_e( '60 days', 'starlight-jobs' ); ?></option>
+					<option value="90"><?php esc_html_e( '90 days', 'starlight-jobs' ); ?></option>
+					<option value="custom"><?php esc_html_e( 'Specific Date…', 'starlight-jobs' ); ?></option>
+				</select>
+				<input type="date" id="<?php echo esc_attr( $prefix . 'deadline' ); ?>" name="deadline" class="jb-deadline-date" min="<?php echo esc_attr( $today_ymd ); ?>"<?php echo $max_ymd ? ' max="' . esc_attr( $max_ymd ) . '"' : ''; ?> style="display:none;margin-top:8px;" />
 			</div>
 		</div>
 
@@ -641,7 +676,26 @@ class JB_Frontend {
 		update_post_meta( $post_id, '_jb_contact_email', $contact_email );
 		update_post_meta( $post_id, '_jb_contact_phone', isset( $_POST['contact_phone'] ) ? sanitize_text_field( wp_unslash( $_POST['contact_phone'] ) ) : '' );
 		update_post_meta( $post_id, '_jb_apply_url', isset( $_POST['apply_url'] ) ? esc_url_raw( wp_unslash( $_POST['apply_url'] ) ) : '' );
-		update_post_meta( $post_id, '_jb_deadline', isset( $_POST['deadline'] ) ? sanitize_text_field( wp_unslash( $_POST['deadline'] ) ) : '' );
+		$preset   = isset( $_POST['deadline_preset'] ) ? sanitize_key( wp_unslash( $_POST['deadline_preset'] ) ) : 'default';
+		$deadline = isset( $_POST['deadline'] ) ? sanitize_text_field( wp_unslash( $_POST['deadline'] ) ) : '';
+		$max_days = (int) JB_Settings::get( 'auto_archive_days' );
+		$now_ts   = current_time( 'timestamp' );
+
+		if ( in_array( $preset, array( '30', '60', '90' ), true ) ) {
+			$days     = (int) $preset;
+			$deadline = gmdate( 'Y-m-d', $now_ts + ( $days * DAY_IN_SECONDS ) );
+		} elseif ( 'default' === $preset ) {
+			$deadline = '';
+		}
+
+		if ( '' !== $deadline && $max_days > 0 ) {
+			$max_ymd = gmdate( 'Y-m-d', $now_ts + ( $max_days * DAY_IN_SECONDS ) );
+			if ( $deadline > $max_ymd ) {
+				$deadline = $max_ymd;
+			}
+		}
+
+		update_post_meta( $post_id, '_jb_deadline', $deadline );
 		update_post_meta( $post_id, '_jb_posted_date', current_time( 'Y-m-d' ) );
 		update_post_meta( $post_id, '_jb_is_filled', '0' );
 

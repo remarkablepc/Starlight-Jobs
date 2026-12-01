@@ -32,8 +32,11 @@ class JB_Post_Type {
 		add_action( 'admin_footer-edit.php', array( __CLASS__, 'render_quick_edit_modal' ) );
 		add_action( 'wp_ajax_jb_toggle_filled', array( __CLASS__, 'ajax_toggle_filled' ) );
 		add_action( 'wp_ajax_jb_cycle_status', array( __CLASS__, 'ajax_cycle_status' ) );
+		add_action( 'wp_ajax_jb_set_status', array( __CLASS__, 'ajax_set_status' ) );
 		add_action( 'wp_ajax_jb_quick_save', array( __CLASS__, 'ajax_quick_save' ) );
 		add_action( 'wp_ajax_jb_toggle_featured', array( __CLASS__, 'ajax_toggle_featured' ) );
+		add_filter( 'views_edit-' . self::POST_TYPE, array( __CLASS__, 'render_status_tabs' ) );
+		add_action( 'pre_get_posts', array( __CLASS__, 'filter_admin_list_query' ) );
 		add_filter( 'use_block_editor_for_post_type', array( __CLASS__, 'disable_gutenberg' ), 10, 2 );
 		add_filter( 'post_date_column_time', array( __CLASS__, 'append_deadline_to_date' ), 10, 4 );
 		add_filter( 'post_row_actions', array( __CLASS__, 'archived_row_actions' ), 10, 2 );
@@ -137,7 +140,7 @@ class JB_Post_Type {
 				'label'                     => _x( 'Archived', 'post status', 'starlight-jobs' ),
 				'public'                    => false,
 				'exclude_from_search'       => true,
-				'show_in_admin_all_list'    => true,
+				'show_in_admin_all_list'    => false,
 				'show_in_admin_status_list' => true,
 				/* translators: %s: count of archived job listings */
 				'label_count'               => _n_noop( 'Archived <span class="count">(%s)</span>', 'Archived <span class="count">(%s)</span>', 'job-board' ),
@@ -422,16 +425,18 @@ class JB_Post_Type {
 			$post_obj   = get_post( $post_id );
 			$is_filled  = ( '1' === get_post_meta( $post_id, '_jb_is_filled', true ) );
 			$p_status   = $post_obj ? $post_obj->post_status : 'publish';
-			$state      = ( 'pending' === $p_status ) ? 'pending' : ( $is_filled ? 'filled' : 'open' );
+			$state      = ( self::STATUS_ARCHIVED === $p_status ) ? 'archived' : ( ( 'pending' === $p_status ) ? 'pending' : ( $is_filled ? 'filled' : 'open' ) );
 			$state_lbls = array(
-				'open'    => __( 'Open', 'starlight-jobs' ),
-				'filled'  => __( 'Filled', 'starlight-jobs' ),
-				'pending' => __( 'Pending', 'starlight-jobs' ),
+				'open'     => __( 'Open', 'starlight-jobs' ),
+				'filled'   => __( 'Filled', 'starlight-jobs' ),
+				'pending'  => __( 'Pending', 'starlight-jobs' ),
+				'archived' => __( 'Archived', 'starlight-jobs' ),
 			);
 			$state_css = array(
-				'open'    => 'background:#dcfce7;color:#166534;border-color:#86efac;',
-				'filled'  => 'background:#e2e8f0;color:#334155;border-color:#cbd5e1;',
-				'pending' => 'background:#fef3c7;color:#92400e;border-color:#fcd34d;',
+				'open'     => 'background:#dcfce7;color:#166534;border-color:#86efac;',
+				'filled'   => 'background:#e2e8f0;color:#334155;border-color:#cbd5e1;',
+				'pending'  => 'background:#fef3c7;color:#92400e;border-color:#fcd34d;',
+				'archived' => 'background:#f1f5f9;color:#64748b;border-color:#cbd5e1;',
 			);
 			$nonce    = wp_create_nonce( 'jb_cycle_status_' . $post_id );
 			$qe_nonce = wp_create_nonce( 'jb_quick_save_' . $post_id );
@@ -448,11 +453,12 @@ class JB_Post_Type {
 				'apply_url'   => (string) get_post_meta( $post_id, '_jb_apply_url', true ),
 				'posted_date' => (string) ( get_post_meta( $post_id, '_jb_posted_date', true ) ?: get_the_date( 'Y-m-d', $post_id ) ),
 				'deadline'    => (string) get_post_meta( $post_id, '_jb_deadline', true ),
-				'state'       => ( self::STATUS_ARCHIVED === $p_status ) ? 'archived' : $state,
+				'state'       => $state,
 				'featured'    => ( '1' === get_post_meta( $post_id, '_jb_is_featured', true ) ) ? '1' : '0',
 				'categories'  => is_array( $cat_terms ) ? array_values( $cat_terms ) : array(),
 				'tags'        => is_array( $tag_terms ) ? array_values( $tag_terms ) : array(),
 			);
+			echo '<div class="jb-status-actions">';
 			printf(
 				'<button type="button" class="button button-small jb-status-pill" data-post-id="%d" data-nonce="%s" data-state="%s" data-qe-nonce="%s" data-job="%s" style="border-radius:999px;font-weight:600;padding:0 10px;%s" title="%s">%s</button>',
 				absint( $post_id ),
@@ -464,6 +470,31 @@ class JB_Post_Type {
 				esc_attr__( 'Click to cycle status: Open → Filled → Pending', 'starlight-jobs' ),
 				esc_html( $state_lbls[ $state ] )
 			);
+			$set_nonce = wp_create_nonce( 'jb_set_status_' . $post_id );
+			if ( 'pending' === $state ) {
+				printf(
+					'<button type="button" class="button button-small jb-quick-status-btn is-approve" data-post-id="%d" data-nonce="%s" data-target="open" title="%s">&#10003;</button>',
+					absint( $post_id ),
+					esc_attr( $set_nonce ),
+					esc_attr__( 'Approve & Publish to Active', 'starlight-jobs' )
+				);
+			}
+			if ( 'archived' === $state ) {
+				printf(
+					'<button type="button" class="button button-small jb-quick-status-btn is-restore" data-post-id="%d" data-nonce="%s" data-target="open" title="%s">&#8634;</button>',
+					absint( $post_id ),
+					esc_attr( $set_nonce ),
+					esc_attr__( 'Restore to Active', 'starlight-jobs' )
+				);
+			} else {
+				printf(
+					'<button type="button" class="button button-small jb-quick-status-btn is-archive" data-post-id="%d" data-nonce="%s" data-target="archived" title="%s">&#128452;</button>',
+					absint( $post_id ),
+					esc_attr( $set_nonce ),
+					esc_attr__( 'Move to Archive', 'starlight-jobs' )
+				);
+			}
+			echo '</div>';
 		}
 	}
 
@@ -492,7 +523,23 @@ class JB_Post_Type {
 			. '.post-type-jb_listing .wp-list-table .column-title{width:20%;}'
 			. '.post-type-jb_listing .wp-list-table .column-jb_org{width:26%;}'
 			. '.post-type-jb_listing .wp-list-table .column-jb_tax{width:24%;}'
-			. '.post-type-jb_listing .wp-list-table .column-jb_filled{width:100px;}'
+			. '.post-type-jb_listing .wp-list-table .column-jb_filled{width:155px;}'
+			. '.jb-status-actions{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;}'
+			. '.jb-quick-status-btn{min-width:26px;padding:0 6px !important;line-height:22px !important;border-radius:999px !important;font-size:12px !important;}'
+			. '.jb-quick-status-btn.is-approve{color:#166534 !important;border-color:#86efac !important;background:#f0fdf4 !important;}'
+			. '.jb-quick-status-btn.is-restore{color:#0369a1 !important;border-color:#7dd3fc !important;background:#f0f9ff !important;}'
+			. '.jb-quick-status-btn.is-archive{color:#64748b !important;border-color:#cbd5e1 !important;background:#f8fafc !important;}'
+			. '.jb-admin-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 6px;float:none !important;}'
+			. '.post-type-jb_listing .subsubsub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 10px;float:none;}'
+			. '.post-type-jb_listing .subsubsub li{display:inline-flex;margin:0;color:transparent;font-size:0;}'
+			. '.jb-admin-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#334155;text-decoration:none;font-weight:600;font-size:13px;transition:all .15s;}'
+			. '.jb-admin-tab:hover{border-color:#94a3b8;color:#0f172a;background:#f8fafc;}'
+			. '.jb-admin-tab.is-active{background:#1e293b;color:#fff;border-color:#1e293b;}'
+			. '.jb-admin-tab.is-starred.is-active{background:#f59e0b;color:#fff;border-color:#d97706;}'
+			. '.jb-tab-count{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#e2e8f0;color:#334155;}'
+			. '.jb-admin-tab.is-active .jb-tab-count{background:rgba(255,255,255,.22);color:#fff;}'
+			. '.jb-tab-count.has-pending{background:#fef3c7;color:#92400e;}'
+			. '.jb-admin-tab.is-active .jb-tab-count.has-pending{background:#fbbf24;color:#451a03;}'
 			. '.jb-tax-cat-pill,.jb-tax-tag-pill{display:inline-block;border:none;cursor:pointer;padding:2px 8px;margin:1px 4px 1px 0;border-radius:999px;font-size:11px;font-weight:600;}'
 			. '.jb-tax-cat-pill{background:#e0f2fe;color:#0369a1;}'
 			. '.jb-tax-tag-pill{background:#f1f5f9;color:#475569;font-weight:500;}'
@@ -727,6 +774,143 @@ class JB_Post_Type {
 		}
 
 		wp_send_json_success( array( 'state' => $next ) );
+	}
+
+	/**
+	 * AJAX: Directly set a job listing's status (open, pending, archived).
+	 */
+	public static function ajax_set_status() {
+		$post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		$nonce   = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+		$target  = isset( $_POST['target'] ) ? sanitize_key( wp_unslash( $_POST['target'] ) ) : '';
+
+		if ( ! $post_id || ! wp_verify_nonce( $nonce, 'jb_set_status_' . $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'starlight-jobs' ) ), 403 );
+		}
+
+		if ( ! in_array( $target, array( 'open', 'pending', 'archived' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid status.', 'starlight-jobs' ) ), 400 );
+		}
+
+		$post_status = ( 'archived' === $target ) ? self::STATUS_ARCHIVED : ( ( 'pending' === $target ) ? 'pending' : 'publish' );
+		wp_update_post(
+			array(
+				'ID'          => $post_id,
+				'post_status' => $post_status,
+			)
+		);
+
+		if ( 'open' === $target ) {
+			update_post_meta( $post_id, '_jb_is_filled', '0' );
+			delete_post_meta( $post_id, '_jb_filled_at' );
+		}
+
+		wp_send_json_success( array( 'state' => $target ) );
+	}
+
+	/**
+	 * Default the admin list view to Active (publish) and support Starred-Only filtering.
+	 *
+	 * @param WP_Query $query Current query.
+	 */
+	public static function filter_admin_list_query( $query ) {
+		if ( ! is_admin() || ! $query->is_main_query() ) {
+			return;
+		}
+		global $pagenow;
+		if ( 'edit.php' !== $pagenow || self::POST_TYPE !== $query->get( 'post_type' ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$has_status = isset( $_GET['post_status'] ) && '' !== $_GET['post_status'];
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$has_search = isset( $_GET['s'] ) && '' !== $_GET['s'];
+
+		if ( ! $has_status && ! $has_search ) {
+			$query->set( 'post_status', 'publish' );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! empty( $_GET['jb_starred'] ) ) {
+			$meta_query   = (array) $query->get( 'meta_query' );
+			$meta_query[] = array(
+				'key'   => '_jb_is_featured',
+				'value' => '1',
+			);
+			$query->set( 'meta_query', $meta_query );
+		}
+	}
+
+	/**
+	 * Render prominent Active / Pending / Archive / Starred tabs above the admin list table.
+	 *
+	 * @param array $views Default WP views.
+	 * @return array
+	 */
+	public static function render_status_tabs( $views ) {
+		$counts   = wp_count_posts( self::POST_TYPE );
+		$active_n = isset( $counts->publish ) ? (int) $counts->publish : 0;
+		$pend_n   = isset( $counts->pending ) ? (int) $counts->pending : 0;
+		$arch_n   = isset( $counts->{self::STATUS_ARCHIVED} ) ? (int) $counts->{self::STATUS_ARCHIVED} : 0;
+		$trash_n  = isset( $counts->trash ) ? (int) $counts->trash : 0;
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$cur_status = isset( $_GET['post_status'] ) ? sanitize_key( $_GET['post_status'] ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$is_starred = ! empty( $_GET['jb_starred'] );
+		$base_url   = admin_url( 'edit.php?post_type=' . self::POST_TYPE );
+
+		$is_active_tab = ( '' === $cur_status || 'publish' === $cur_status ) && ! $is_starred;
+		$is_pend_tab   = ( 'pending' === $cur_status ) && ! $is_starred;
+		$is_arch_tab   = ( self::STATUS_ARCHIVED === $cur_status ) && ! $is_starred;
+
+		$tabs = array();
+
+		$tabs['jb_active'] = sprintf(
+			'<a href="%s" class="jb-admin-tab%s">%s <span class="jb-tab-count">%d</span></a>',
+			esc_url( add_query_arg( 'post_status', 'publish', $base_url ) ),
+			$is_active_tab ? ' is-active' : '',
+			esc_html__( 'Active', 'starlight-jobs' ),
+			$active_n
+		);
+
+		$tabs['jb_pending'] = sprintf(
+			'<a href="%s" class="jb-admin-tab%s">%s <span class="jb-tab-count%s">%d</span></a>',
+			esc_url( add_query_arg( 'post_status', 'pending', $base_url ) ),
+			$is_pend_tab ? ' is-active' : '',
+			esc_html__( 'Pending', 'starlight-jobs' ),
+			$pend_n > 0 ? ' has-pending' : '',
+			$pend_n
+		);
+
+		$tabs['jb_archive'] = sprintf(
+			'<a href="%s" class="jb-admin-tab%s">%s <span class="jb-tab-count">%d</span></a>',
+			esc_url( add_query_arg( 'post_status', self::STATUS_ARCHIVED, $base_url ) ),
+			$is_arch_tab ? ' is-active' : '',
+			esc_html__( 'Archive', 'starlight-jobs' ),
+			$arch_n
+		);
+
+		$starred_args = array( 'jb_starred' => '1', 'post_status' => 'publish' );
+		$tabs['jb_starred'] = sprintf(
+			'<a href="%s" class="jb-admin-tab is-starred%s">&#9733; %s</a>',
+			esc_url( $is_starred ? add_query_arg( 'post_status', 'publish', $base_url ) : add_query_arg( $starred_args, $base_url ) ),
+			$is_starred ? ' is-active' : '',
+			esc_html__( 'Starred Only', 'starlight-jobs' )
+		);
+
+		if ( $trash_n > 0 ) {
+			$tabs['trash'] = sprintf(
+				'<a href="%s" class="jb-admin-tab%s">%s <span class="jb-tab-count">%d</span></a>',
+				esc_url( add_query_arg( 'post_status', 'trash', $base_url ) ),
+				( 'trash' === $cur_status ) ? ' is-active' : '',
+				esc_html__( 'Trash', 'starlight-jobs' ),
+				$trash_n
+			);
+		}
+
+		return $tabs;
 	}
 
 	/**

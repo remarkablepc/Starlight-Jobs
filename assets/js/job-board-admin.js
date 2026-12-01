@@ -104,6 +104,31 @@ jQuery(function ($) {
 			});
 	});
 
+	// One-click Quick Status Action (Approve / Archive / Restore).
+	$(document).on('click', '.jb-quick-status-btn', function () {
+		var $btn = $(this);
+		var target = $btn.data('target');
+		var $row = $btn.closest('tr');
+		$btn.prop('disabled', true);
+
+		$.post(ajaxurl, {
+			action: 'jb_set_status',
+			post_id: $btn.data('post-id'),
+			nonce: $btn.data('nonce'),
+			target: target
+		})
+			.done(function (res) {
+				if (res && res.success) {
+					$row.fadeOut(220, function () {
+						$(this).remove();
+					});
+				}
+			})
+			.always(function () {
+				$btn.prop('disabled', false);
+			});
+	});
+
 	// Right-Side Slide-Out Drawer + Category/Tag Pill Chips + Title ✎ trigger.
 	var qeCats = [];
 	var qeTags = [];

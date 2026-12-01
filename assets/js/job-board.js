@@ -143,6 +143,18 @@
 
 		if (forms.length && typeof jbFrontend !== 'undefined') {
 			forms.forEach(function (form) {
+				var presetSelect = form.querySelector('.jb-deadline-preset');
+				var dateInput = form.querySelector('.jb-deadline-date');
+				if (presetSelect && dateInput) {
+					presetSelect.addEventListener('change', function () {
+						if (presetSelect.value === 'custom') {
+							dateInput.style.display = 'block';
+						} else {
+							dateInput.style.display = 'none';
+							dateInput.value = '';
+						}
+					});
+				}
 				form.addEventListener('submit', function (e) {
 					e.preventDefault();
 					var submitBtn = form.querySelector('.jb-pub-submit-btn');
