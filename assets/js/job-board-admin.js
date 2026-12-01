@@ -71,63 +71,171 @@ jQuery(function ($) {
 			});
 	});
 
-	// One-click Status Pill cycle (Open -> Filled -> Pending -> Open).
-	$(document).on('click', '.jb-status-pill', function () {
-		var $btn = $(this);
-		var curState = $btn.attr('data-state') || 'open';
-		$btn.prop('disabled', true);
+	// Shared Context Menu & Status Pill Popover for moving/updating jobs.
+	var $ctxMenu = $('<div id="jb-row-context-menu" role="menu"></div>').appendTo('body');
+	var ctxRow = null;
 
-		$.post(ajaxurl, {
-			action: 'jb_cycle_status',
-			post_id: $btn.data('post-id'),
-			nonce: $btn.data('nonce'),
-			state: curState
-		})
-			.done(function (res) {
-				if (res && res.success && res.data && res.data.state) {
-					var st = res.data.state;
-					var styles = {
-						open:    { text: 'Open',    bg: '#dcfce7', fg: '#166534', bd: '#86efac' },
-						filled:  { text: 'Filled',  bg: '#e2e8f0', fg: '#334155', bd: '#cbd5e1' },
-						pending: { text: 'Pending', bg: '#fef3c7', fg: '#92400e', bd: '#fcd34d' }
-					};
-					var cfg = styles[st] || styles.open;
-					$btn.attr('data-state', st).text(cfg.text).css({
-						background: cfg.bg,
-						color: cfg.fg,
-						borderColor: cfg.bd
-					});
-				}
-			})
-			.always(function () {
-				$btn.prop('disabled', false);
-			});
-	});
+	function closeCtxMenu() {
+		$ctxMenu.hide();
+		ctxRow = null;
+	}
 
-	// One-click Quick Status Action (Approve / Archive / Restore).
-	$(document).on('click', '.jb-quick-status-btn', function () {
+	function tabBucket(state) {
+		if (state === 'pending') {
+			return 'jb_pending';
+		}
+		if (state === 'archived') {
+			return 'jb_archive';
+		}
+		return 'jb_active';
+	}
+
+	function adjustTabCount(bucket, delta) {
+		var $cnt = $('.subsubsub li.' + bucket + ' .jb-tab-count');
+		if (!$cnt.length) {
+			return;
+		}
+		var val = Math.max(0, (parseInt($cnt.text(), 10) || 0) + delta);
+		$cnt.text(val);
+		if (bucket === 'jb_pending') {
+			$cnt.toggleClass('has-pending', val > 0);
+		}
+	}
+
+	function openCtxMenu($row, x, y) {
+		var $pill = $row.find('.jb-status-pill');
+		if (!$pill.length) {
+			return;
+		}
+		ctxRow = $row;
+		var curState = $pill.attr('data-state') || 'open';
+		var isStarred = ($row.find('.jb-toggle-featured-btn').attr('title') || '').indexOf('Unstar') !== -1;
+
+		var items = [
+			{ action: 'status', target: 'open',     label: '✓ Move to Active (Open)' },
+			{ action: 'status', target: 'filled',   label: '● Mark as Filled' },
+			{ action: 'status', target: 'pending',  label: '◷ Move to Pending' },
+			{ action: 'status', target: 'archived', label: '🗄 Move to Archive' },
+			{ sep: true },
+			{ action: 'star', label: isStarred ? '☆ Unstar Job' : '★ Star / Pin Job' },
+			{ action: 'edit', label: '✎ Edit Listing' }
+		];
+
+		$ctxMenu.empty();
+		$.each(items, function (_, item) {
+			if (item.sep) {
+				$ctxMenu.append('<div class="jb-ctx-sep"></div>');
+				return;
+			}
+			var $btn = $('<button type="button" class="jb-ctx-item" role="menuitem"></button>').text(item.label);
+			if (item.action === 'status' && item.target === curState) {
+				$btn.addClass('is-current');
+			}
+			$btn.data('ctxItem', item);
+			$ctxMenu.append($btn);
+		});
+
+		$ctxMenu.show();
+		var mw = $ctxMenu.outerWidth() || 195;
+		var mh = $ctxMenu.outerHeight() || 220;
+		var left = Math.min(x, $(window).width() - mw - 12);
+		var top  = Math.min(y, $(window).height() - mh - 12);
+		$ctxMenu.css({ left: Math.max(8, left) + 'px', top: Math.max(8, top) + 'px' });
+	}
+
+	$(document).on('click', '.jb-status-pill', function (e) {
+		e.stopPropagation();
 		var $btn = $(this);
-		var target = $btn.data('target');
 		var $row = $btn.closest('tr');
-		$btn.prop('disabled', true);
-
-		$.post(ajaxurl, {
-			action: 'jb_set_status',
-			post_id: $btn.data('post-id'),
-			nonce: $btn.data('nonce'),
-			target: target
-		})
-			.done(function (res) {
-				if (res && res.success) {
-					$row.fadeOut(220, function () {
-						$(this).remove();
-					});
-				}
-			})
-			.always(function () {
-				$btn.prop('disabled', false);
-			});
+		if ($ctxMenu.is(':visible') && ctxRow && ctxRow[0] === $row[0]) {
+			closeCtxMenu();
+			return;
+		}
+		var rect = this.getBoundingClientRect();
+		openCtxMenu($row, rect.left, rect.bottom + 4);
 	});
+
+	$(document).on('contextmenu', '.post-type-jb_listing .wp-list-table tbody tr', function (e) {
+		var $row = $(this);
+		if (!$row.find('.jb-status-pill').length) {
+			return;
+		}
+		e.preventDefault();
+		openCtxMenu($row, e.clientX, e.clientY);
+	});
+
+	$(document).on('click', '#jb-row-context-menu .jb-ctx-item', function (e) {
+		e.stopPropagation();
+		if (!ctxRow) {
+			closeCtxMenu();
+			return;
+		}
+		var $row = ctxRow;
+		var item = $(this).data('ctxItem');
+		closeCtxMenu();
+
+		if (item.action === 'star') {
+			$row.find('.jb-toggle-featured-btn').trigger('click');
+			return;
+		}
+		if (item.action === 'edit') {
+			$row.find('.jb-row-edit-link').first().trigger('click');
+			return;
+		}
+		if (item.action === 'status') {
+			var $pill = $row.find('.jb-status-pill');
+			var curState = $pill.attr('data-state') || 'open';
+			var target = item.target;
+			if (target === curState) {
+				return;
+			}
+			$pill.prop('disabled', true);
+			$.post(ajaxurl, {
+				action: 'jb_set_status',
+				post_id: $pill.data('post-id'),
+				nonce: $pill.attr('data-set-nonce'),
+				target: target
+			})
+				.done(function (res) {
+					if (res && res.success && res.data && res.data.state) {
+						var st = res.data.state;
+						var oldBucket = tabBucket(curState);
+						var newBucket = tabBucket(st);
+						if (oldBucket !== newBucket) {
+							adjustTabCount(oldBucket, -1);
+							adjustTabCount(newBucket, 1);
+							$row.fadeOut(200, function () {
+								$(this).remove();
+							});
+						} else {
+							var styles = {
+								open:     { text: 'Open',     bg: '#dcfce7', fg: '#166534', bd: '#86efac' },
+								filled:   { text: 'Filled',   bg: '#e2e8f0', fg: '#334155', bd: '#cbd5e1' },
+								pending:  { text: 'Pending',  bg: '#fef3c7', fg: '#92400e', bd: '#fcd34d' },
+								archived: { text: 'Archived', bg: '#f1f5f9', fg: '#64748b', bd: '#cbd5e1' }
+							};
+							var cfg = styles[st] || styles.open;
+							$pill.attr('data-state', st).html(cfg.text + ' <span class="jb-pill-caret">&#9662;</span>').css({
+								background: cfg.bg,
+								color: cfg.fg,
+								borderColor: cfg.bd
+							});
+						}
+					}
+				})
+				.always(function () {
+					$pill.prop('disabled', false);
+				});
+		}
+	});
+
+	$(document).on('click', closeCtxMenu);
+	$(document).on('keydown', function (e) {
+		if (e.key === 'Escape') {
+			closeCtxMenu();
+		}
+	});
+	$(window).on('scroll', closeCtxMenu);
 
 	// Right-Side Slide-Out Drawer + Category/Tag Pill Chips + Title ✎ trigger.
 	var qeCats = [];

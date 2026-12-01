@@ -458,43 +458,23 @@ class JB_Post_Type {
 				'categories'  => is_array( $cat_terms ) ? array_values( $cat_terms ) : array(),
 				'tags'        => is_array( $tag_terms ) ? array_values( $tag_terms ) : array(),
 			);
-			echo '<div class="jb-status-actions">';
+			$set_nonce  = wp_create_nonce( 'jb_set_status_' . $post_id );
+			$star_nonce = wp_create_nonce( 'jb_toggle_featured_' . $post_id );
+			$is_star    = ( '1' === get_post_meta( $post_id, '_jb_is_featured', true ) ) ? '1' : '0';
 			printf(
-				'<button type="button" class="button button-small jb-status-pill" data-post-id="%d" data-nonce="%s" data-state="%s" data-qe-nonce="%s" data-job="%s" style="border-radius:999px;font-weight:600;padding:0 10px;%s" title="%s">%s</button>',
+				'<button type="button" class="button button-small jb-status-pill" data-post-id="%d" data-nonce="%s" data-set-nonce="%s" data-star-nonce="%s" data-featured="%s" data-state="%s" data-qe-nonce="%s" data-job="%s" style="border-radius:999px;font-weight:600;padding:0 10px;%s" title="%s">%s <span class="jb-pill-caret">&#9662;</span></button>',
 				absint( $post_id ),
 				esc_attr( $nonce ),
+				esc_attr( $set_nonce ),
+				esc_attr( $star_nonce ),
+				esc_attr( $is_star ),
 				esc_attr( $state ),
 				esc_attr( $qe_nonce ),
 				esc_attr( wp_json_encode( $qe_data ) ),
 				esc_attr( $state_css[ $state ] ),
-				esc_attr__( 'Click to cycle status: Open → Filled → Pending', 'starlight-jobs' ),
+				esc_attr__( 'Click or right-click row to change status or move', 'starlight-jobs' ),
 				esc_html( $state_lbls[ $state ] )
 			);
-			$set_nonce = wp_create_nonce( 'jb_set_status_' . $post_id );
-			if ( 'pending' === $state ) {
-				printf(
-					'<button type="button" class="button button-small jb-quick-status-btn is-approve" data-post-id="%d" data-nonce="%s" data-target="open" title="%s">&#10003;</button>',
-					absint( $post_id ),
-					esc_attr( $set_nonce ),
-					esc_attr__( 'Approve & Publish to Active', 'starlight-jobs' )
-				);
-			}
-			if ( 'archived' === $state ) {
-				printf(
-					'<button type="button" class="button button-small jb-quick-status-btn is-restore" data-post-id="%d" data-nonce="%s" data-target="open" title="%s">&#8634;</button>',
-					absint( $post_id ),
-					esc_attr( $set_nonce ),
-					esc_attr__( 'Restore to Active', 'starlight-jobs' )
-				);
-			} else {
-				printf(
-					'<button type="button" class="button button-small jb-quick-status-btn is-archive" data-post-id="%d" data-nonce="%s" data-target="archived" title="%s">&#128452;</button>',
-					absint( $post_id ),
-					esc_attr( $set_nonce ),
-					esc_attr__( 'Move to Archive', 'starlight-jobs' )
-				);
-			}
-			echo '</div>';
 		}
 	}
 
@@ -523,23 +503,25 @@ class JB_Post_Type {
 			. '.post-type-jb_listing .wp-list-table .column-title{width:20%;}'
 			. '.post-type-jb_listing .wp-list-table .column-jb_org{width:26%;}'
 			. '.post-type-jb_listing .wp-list-table .column-jb_tax{width:24%;}'
-			. '.post-type-jb_listing .wp-list-table .column-jb_filled{width:155px;}'
-			. '.jb-status-actions{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;}'
-			. '.jb-quick-status-btn{min-width:26px;padding:0 6px !important;line-height:22px !important;border-radius:999px !important;font-size:12px !important;}'
-			. '.jb-quick-status-btn.is-approve{color:#166534 !important;border-color:#86efac !important;background:#f0fdf4 !important;}'
-			. '.jb-quick-status-btn.is-restore{color:#0369a1 !important;border-color:#7dd3fc !important;background:#f0f9ff !important;}'
-			. '.jb-quick-status-btn.is-archive{color:#64748b !important;border-color:#cbd5e1 !important;background:#f8fafc !important;}'
-			. '.jb-admin-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 6px;float:none !important;}'
-			. '.post-type-jb_listing .subsubsub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 10px;float:none;}'
+			. '.post-type-jb_listing .wp-list-table .column-jb_filled{width:118px;}'
+			. '.jb-pill-caret{font-size:10px;opacity:.75;margin-left:2px;}'
+			. '.post-type-jb_listing .subsubsub{display:flex;align-items:flex-end;gap:4px;flex-wrap:wrap;margin:12px 0 10px;padding:0 4px;border-bottom:1px solid #c3c4c7;float:none;width:100%;box-sizing:border-box;}'
 			. '.post-type-jb_listing .subsubsub li{display:inline-flex;margin:0;color:transparent;font-size:0;}'
-			. '.jb-admin-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#334155;text-decoration:none;font-weight:600;font-size:13px;transition:all .15s;}'
-			. '.jb-admin-tab:hover{border-color:#94a3b8;color:#0f172a;background:#f8fafc;}'
-			. '.jb-admin-tab.is-active{background:#1e293b;color:#fff;border-color:#1e293b;}'
-			. '.jb-admin-tab.is-starred.is-active{background:#f59e0b;color:#fff;border-color:#d97706;}'
-			. '.jb-tab-count{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#e2e8f0;color:#334155;}'
-			. '.jb-admin-tab.is-active .jb-tab-count{background:rgba(255,255,255,.22);color:#fff;}'
+			. '.post-type-jb_listing .subsubsub li.jb_starred{margin-left:auto;margin-bottom:5px;}'
+			. '.jb-admin-tab{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:6px 6px 0 0;border:1px solid #c3c4c7;border-bottom:none;background:#e2e8f0;color:#475569;text-decoration:none;font-weight:600;font-size:13px;margin-bottom:-1px;transition:background .15s,color .15s;}'
+			. '.jb-admin-tab:hover{background:#f1f5f9;color:#0f172a;}'
+			. '.jb-admin-tab.is-active{background:#fff;color:#0f172a;border-top:3px solid #2563eb;padding-top:6px;border-bottom:1px solid #fff;}'
+			. '.jb-admin-tab.is-starred{border-radius:999px;border-bottom:1px solid #c3c4c7;padding:4px 12px;margin-bottom:0;background:#fff;font-size:12px;}'
+			. '.jb-admin-tab.is-starred.is-active{background:#f59e0b;color:#fff;border-color:#d97706;border-top:1px solid #d97706;padding-top:4px;}'
+			. '.jb-tab-count{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,.08);color:#334155;}'
+			. '.jb-admin-tab.is-active .jb-tab-count{background:#dbeafe;color:#1d4ed8;}'
 			. '.jb-tab-count.has-pending{background:#fef3c7;color:#92400e;}'
-			. '.jb-admin-tab.is-active .jb-tab-count.has-pending{background:#fbbf24;color:#451a03;}'
+			. '.jb-admin-tab.is-active .jb-tab-count.has-pending{background:#fde68a;color:#78350f;}'
+			. '#jb-row-context-menu{position:fixed;z-index:100100;min-width:190px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 10px 25px rgba(15,23,42,.18);padding:5px 0;display:none;font-size:13px;}'
+			. '.jb-ctx-item{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;padding:7px 14px;text-align:left;cursor:pointer;color:#1e293b;font-size:13px;line-height:1.3;}'
+			. '.jb-ctx-item:hover{background:#f1f5f9;color:#0f172a;}'
+			. '.jb-ctx-item.is-current{font-weight:700;color:#2563eb;background:#eff6ff;}'
+			. '.jb-ctx-sep{height:1px;background:#e2e8f0;margin:4px 0;}'
 			. '.jb-tax-cat-pill,.jb-tax-tag-pill{display:inline-block;border:none;cursor:pointer;padding:2px 8px;margin:1px 4px 1px 0;border-radius:999px;font-size:11px;font-weight:600;}'
 			. '.jb-tax-cat-pill{background:#e0f2fe;color:#0369a1;}'
 			. '.jb-tax-tag-pill{background:#f1f5f9;color:#475569;font-weight:500;}'
@@ -777,7 +759,7 @@ class JB_Post_Type {
 	}
 
 	/**
-	 * AJAX: Directly set a job listing's status (open, pending, archived).
+	 * AJAX: Directly set a job listing's status (open, filled, pending, archived).
 	 */
 	public static function ajax_set_status() {
 		$post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
@@ -788,7 +770,7 @@ class JB_Post_Type {
 			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'starlight-jobs' ) ), 403 );
 		}
 
-		if ( ! in_array( $target, array( 'open', 'pending', 'archived' ), true ) ) {
+		if ( ! in_array( $target, array( 'open', 'filled', 'pending', 'archived' ), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid status.', 'starlight-jobs' ) ), 400 );
 		}
 
@@ -800,7 +782,10 @@ class JB_Post_Type {
 			)
 		);
 
-		if ( 'open' === $target ) {
+		if ( 'filled' === $target ) {
+			update_post_meta( $post_id, '_jb_is_filled', '1' );
+			update_post_meta( $post_id, '_jb_filled_at', current_time( 'timestamp' ) );
+		} else {
 			update_post_meta( $post_id, '_jb_is_filled', '0' );
 			delete_post_meta( $post_id, '_jb_filled_at' );
 		}
