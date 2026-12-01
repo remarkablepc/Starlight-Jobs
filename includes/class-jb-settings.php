@@ -33,10 +33,6 @@ class JB_Settings {
 			'allow_public_submissions' => 1,
 			'show_posted_date'         => 1,
 			'enable_jsonld'            => 1,
-			'email_intake_enabled'         => 0,
-			'email_intake_address'         => '',
-			'email_intake_allowed_senders' => '',
-			'email_intake_token'           => '',
 			'style_preset'             => 'light_cards',
 			'color_mode'               => 'light',
 			'show_theme_toggle'        => 0,
@@ -198,21 +194,7 @@ class JB_Settings {
 	 */
 	public static function sanitize_settings( $input ) {
 		$defaults = self::get_defaults();
-		$prev     = wp_parse_args( (array) get_option( self::OPTION_KEY, array() ), $defaults );
-		$tab      = isset( $input['_tab'] ) ? sanitize_key( $input['_tab'] ) : '';
-
-		if ( 'email_intake' === $tab ) {
-			$out                                 = $prev;
-			$out['email_intake_enabled']         = ! empty( $input['email_intake_enabled'] ) ? 1 : 0;
-			$intake_addr                         = isset( $input['email_intake_address'] ) ? sanitize_email( wp_unslash( $input['email_intake_address'] ) ) : '';
-			$out['email_intake_address']         = is_email( $intake_addr ) ? $intake_addr : '';
-			$out['email_intake_allowed_senders'] = isset( $input['email_intake_allowed_senders'] ) ? sanitize_textarea_field( wp_unslash( $input['email_intake_allowed_senders'] ) ) : '';
-			$token                               = isset( $input['email_intake_token'] ) ? sanitize_text_field( wp_unslash( $input['email_intake_token'] ) ) : (string) ( $prev['email_intake_token'] ?? '' );
-			$out['email_intake_token']           = '' !== $token ? $token : wp_generate_password( 32, false, false );
-			return $out;
-		}
-
-		$out = array();
+		$out      = array();
 
 		$out['board_title']    = isset( $input['board_title'] ) ? sanitize_text_field( $input['board_title'] ) : $defaults['board_title'];
 		$out['board_subtitle'] = isset( $input['board_subtitle'] ) ? sanitize_textarea_field( $input['board_subtitle'] ) : '';
@@ -243,20 +225,6 @@ class JB_Settings {
 		$out['allow_public_submissions'] = ! empty( $input['allow_public_submissions'] ) ? 1 : 0;
 		$out['show_posted_date']         = ! empty( $input['show_posted_date'] ) ? 1 : 0;
 		$out['enable_jsonld']            = ! empty( $input['enable_jsonld'] ) ? 1 : 0;
-
-		if ( 'general' === $tab ) {
-			$out['email_intake_enabled']         = ! empty( $prev['email_intake_enabled'] ) ? 1 : 0;
-			$out['email_intake_address']         = (string) ( $prev['email_intake_address'] ?? '' );
-			$out['email_intake_allowed_senders'] = (string) ( $prev['email_intake_allowed_senders'] ?? '' );
-			$out['email_intake_token']           = (string) ( $prev['email_intake_token'] ?? '' );
-		} else {
-			$out['email_intake_enabled']         = ! empty( $input['email_intake_enabled'] ) ? 1 : 0;
-			$intake_addr                         = isset( $input['email_intake_address'] ) ? sanitize_email( wp_unslash( $input['email_intake_address'] ) ) : '';
-			$out['email_intake_address']         = is_email( $intake_addr ) ? $intake_addr : '';
-			$out['email_intake_allowed_senders'] = isset( $input['email_intake_allowed_senders'] ) ? sanitize_textarea_field( wp_unslash( $input['email_intake_allowed_senders'] ) ) : '';
-			$token                               = isset( $input['email_intake_token'] ) ? sanitize_text_field( wp_unslash( $input['email_intake_token'] ) ) : (string) ( $prev['email_intake_token'] ?? '' );
-			$out['email_intake_token']           = '' !== $token ? $token : wp_generate_password( 32, false, false );
-		}
 
 		$allowed_presets     = array( 'light_cards', 'dark_slate', 'minimal' );
 		$preset              = isset( $input['style_preset'] ) ? sanitize_key( $input['style_preset'] ) : 'light_cards';
@@ -298,22 +266,6 @@ class JB_Settings {
 	}
 
 	/**
-	 * Get or generate the Email Intake secret token.
-	 *
-	 * @return string
-	 */
-	public static function get_email_intake_token() {
-		$all   = self::get_all();
-		$token = isset( $all['email_intake_token'] ) ? (string) $all['email_intake_token'] : '';
-		if ( '' === $token ) {
-			$token                     = function_exists( 'wp_generate_password' ) ? wp_generate_password( 32, false, false ) : bin2hex( random_bytes( 16 ) );
-			$all['email_intake_token'] = $token;
-			update_option( self::OPTION_KEY, $all );
-		}
-		return $token;
-	}
-
-	/**
 	 * Sanitize hex color or fallback.
 	 *
 	 * @param string $value    Input color.
@@ -336,24 +288,15 @@ class JB_Settings {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$s          = self::get_all();
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$active_tab = ( isset( $_GET['tab'] ) && 'email_intake' === sanitize_key( wp_unslash( $_GET['tab'] ) ) ) ? 'email_intake' : 'general';
-		$base_url   = admin_url( 'edit.php?post_type=' . JB_Post_Type::POST_TYPE . '&page=jb-settings' );
+		$s = self::get_all();
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Starlight Jobs Settings', 'starlight-jobs' ); ?></h1>
 			<p class="description">
 				<?php esc_html_e( 'Use shortcode [starlight_jobs] (or [job_board]) on any page. You can override the title per page with [starlight_jobs title="Custom Title"].', 'starlight-jobs' ); ?>
 			</p>
-			<h2 class="nav-tab-wrapper" style="margin-bottom:16px;">
-				<a href="<?php echo esc_url( $base_url ); ?>" class="nav-tab <?php echo 'general' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'General & Appearance', 'starlight-jobs' ); ?></a>
-				<a href="<?php echo esc_url( add_query_arg( 'tab', 'email_intake', $base_url ) ); ?>" class="nav-tab <?php echo 'email_intake' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Email Intake', 'starlight-jobs' ); ?></a>
-			</h2>
 			<form method="post" action="options.php">
 				<?php settings_fields( 'jb_settings_group' ); ?>
-				<input type="hidden" name="jb_settings[_tab]" value="<?php echo esc_attr( $active_tab ); ?>" />
-				<?php if ( 'general' === $active_tab ) : ?>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="jb_board_title"><?php esc_html_e( 'Board Title', 'starlight-jobs' ); ?></label></th>
@@ -497,122 +440,6 @@ class JB_Settings {
 					</tr>
 				</table>
 
-				<?php else : ?>
-				<h2><?php esc_html_e( 'Email-to-Job Intake', 'starlight-jobs' ); ?></h2>
-				<p class="description"><?php esc_html_e( 'Send or forward job emails directly to WordPress without copy/paste. Incoming emails are parsed automatically and saved as Pending for 1-click approval.', 'starlight-jobs' ); ?></p>
-				<?php
-				$is_managed   = self::is_managed_host();
-				$intake_token = self::get_email_intake_token();
-				$pipe_path    = JB_PLUGIN_DIR . 'bin/email-intake.php';
-				$pub_pos      = strpos( str_replace( '\\', '/', $pipe_path ), 'public_html/' );
-				$pipe_rel     = ( false !== $pub_pos ) ? substr( str_replace( '\\', '/', $pipe_path ), $pub_pos ) : $pipe_path;
-				$pipe_cmd     = 'php -q ' . $pipe_rel;
-				$webhook_url  = rest_url( 'starlight-jobs/v1/email-intake' ) . '?token=' . rawurlencode( $intake_token );
-				$apps_script  = "function forwardJobsToWordPress() {\n"
-					. "  var threads = GmailApp.search('label:job-intake -label:job-sent');\n"
-					. "  var sentLabel = GmailApp.getUserLabelByName('job-sent') || GmailApp.createLabel('job-sent');\n"
-					. "  var url = '" . esc_url_raw( $webhook_url ) . "';\n"
-					. "  threads.forEach(function(t) {\n"
-					. "    var msg = t.getMessages().pop();\n"
-					. "    UrlFetchApp.fetch(url, {\n"
-					. "      method: 'post',\n"
-					. "      contentType: 'application/json',\n"
-					. "      payload: JSON.stringify({ from: msg.getFrom(), subject: msg.getSubject(), body: msg.getBody() || msg.getPlainBody() })\n"
-					. "    });\n"
-					. "    t.addLabel(sentLabel);\n"
-					. "  });\n"
-					. '}';
-				?>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Enable Email Intake', 'starlight-jobs' ); ?></th>
-						<td>
-							<label>
-								<input type="checkbox" name="jb_settings[email_intake_enabled]" value="1" <?php checked( ! empty( $s['email_intake_enabled'] ) ); ?> />
-								<?php esc_html_e( 'Allow incoming emails to create Pending job listings', 'starlight-jobs' ); ?>
-							</label>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="jb_intake_address"><?php esc_html_e( 'Intake Email Address', 'starlight-jobs' ); ?></label></th>
-						<td>
-							<input type="email" id="jb_intake_address" name="jb_settings[email_intake_address]" value="<?php echo esc_attr( $s['email_intake_address'] ?? '' ); ?>" class="regular-text" placeholder="jobs@<?php echo esc_attr( preg_replace( '/^www\./i', '', (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ) ); ?>" />
-							<p class="description"><?php esc_html_e( 'Reference address you create in your mail host (e.g. cPanel Forwarder, Google Workspace, Microsoft 365, Zoho, Purelymail, or MXroute).', 'starlight-jobs' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="jb_intake_senders"><?php esc_html_e( 'Allowed Senders', 'starlight-jobs' ); ?></label></th>
-						<td>
-							<input type="text" id="jb_intake_senders" name="jb_settings[email_intake_allowed_senders]" value="<?php echo esc_attr( $s['email_intake_allowed_senders'] ?? '' ); ?>" class="large-text" placeholder="office@yourdomain.com, *@yourdomain.com" />
-							<p class="description"><?php esc_html_e( 'Comma-separated sender emails or *@domain.com wildcards. Leave blank to accept from any sender (saved as Pending).', 'starlight-jobs' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'cPanel Mail Pipe', 'starlight-jobs' ); ?></th>
-						<td>
-							<?php if ( $is_managed ) : ?>
-								<span style="display:inline-block;padding:4px 10px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:600;font-size:12px;">
-									<?php esc_html_e( 'Disabled: Managed WP / non-cPanel host detected — use the Webhook URL below.', 'starlight-jobs' ); ?>
-								</span>
-							<?php else : ?>
-								<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-									<code id="jb-pipe-cmd" style="display:inline-block;padding:6px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;user-select:all;"><?php echo esc_html( $pipe_cmd ); ?></code>
-									<button type="button" class="button button-small jb-copy-btn" data-copy-target="jb-pipe-cmd"><?php esc_html_e( 'Copy', 'starlight-jobs' ); ?></button>
-								</div>
-								<p class="description"><?php esc_html_e( 'In cPanel → Email → Forwarders, create your Intake Email Address and choose Advanced Options → Pipe to a Program with this command.', 'starlight-jobs' ); ?></p>
-							<?php endif; ?>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Webhook URL (External Mail Hosts)', 'starlight-jobs' ); ?></th>
-						<td>
-							<input type="hidden" name="jb_settings[email_intake_token]" value="<?php echo esc_attr( $intake_token ); ?>" />
-							<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-								<code id="jb-webhook-url" style="display:inline-block;padding:6px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;word-break:break-all;user-select:all;"><?php echo esc_html( $webhook_url ); ?></code>
-								<button type="button" class="button button-small jb-copy-btn" data-copy-target="jb-webhook-url"><?php esc_html_e( 'Copy', 'starlight-jobs' ); ?></button>
-							</div>
-							<p class="description"><?php esc_html_e( 'For Google Workspace, Microsoft 365, Zoho, Purelymail, MXroute, or managed WP hosts: POST JSON or form fields (from, subject, body/text/html) here.', 'starlight-jobs' ); ?></p>
-
-							<details open style="margin-top:10px;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;max-width:760px;">
-								<summary style="cursor:pointer;font-weight:600;color:#1e293b;"><?php esc_html_e( 'Setup Guides: Google Workspace, Microsoft 365, Zoho, Purelymail & MXroute', 'starlight-jobs' ); ?></summary>
-								<div style="margin-top:10px;font-size:13px;line-height:1.55;">
-									<p><strong><?php esc_html_e( '1. Google Workspace / Gmail (Free Apps Script):', 'starlight-jobs' ); ?></strong><br />
-									<?php esc_html_e( 'Create a Gmail filter for your intake address that applies the label job-intake (and check "Skip the Inbox (Archive it)" so it stays out of your inbox), then paste this into script.google.com and add a 5-minute time-driven trigger:', 'starlight-jobs' ); ?></p>
-									<div style="position:relative;">
-										<textarea id="jb-apps-script" readonly rows="8" class="large-text code" style="font-size:11px;background:#fff;"><?php echo esc_textarea( $apps_script ); ?></textarea>
-										<button type="button" class="button button-small jb-copy-btn" data-copy-target="jb-apps-script" style="margin-top:4px;"><?php esc_html_e( 'Copy Apps Script', 'starlight-jobs' ); ?></button>
-									</div>
-									<p style="margin-top:10px;"><strong><?php esc_html_e( '2. Microsoft 365:', 'starlight-jobs' ); ?></strong><br />
-									<?php esc_html_e( 'In Power Automate, create a flow: "When a new email arrives (V3)" (filtered to your intake address) → "HTTP POST" to the Webhook URL above with JSON { "from": From, "subject": Subject, "body": Body }.', 'starlight-jobs' ); ?></p>
-									<p><strong><?php esc_html_e( '3. Zoho Mail:', 'starlight-jobs' ); ?></strong><br />
-									<?php esc_html_e( 'Use Zoho Flow ("Zoho Mail → Webhook POST") or forward your intake address to a Cloudflare Email Routing Worker / Postmark Inbound webhook pointing to the URL above.', 'starlight-jobs' ); ?></p>
-									<p style="margin-bottom:0;"><strong><?php esc_html_e( '4. Purelymail & MXroute:', 'starlight-jobs' ); ?></strong><br />
-									<?php esc_html_e( 'Because Purelymail and MXroute host email separately from WordPress, create a Forwarder / Routing Rule on your intake address (e.g. jobs@yourdomain.com) that forwards to a Cloudflare Email Worker, Postmark Inbound, or Mailgun route posting to the Webhook URL above.', 'starlight-jobs' ); ?></p>
-								</div>
-							</details>
-							<script>
-							(function(){
-								document.addEventListener('click', function(e){
-									var btn = e.target.closest('.jb-copy-btn');
-									if (!btn) return;
-									var el = document.getElementById(btn.getAttribute('data-copy-target'));
-									if (!el) return;
-									var txt = el.value !== undefined ? el.value : el.textContent;
-									if (navigator.clipboard && navigator.clipboard.writeText) {
-										navigator.clipboard.writeText(txt).then(function(){
-											var old = btn.textContent; btn.textContent = 'Copied!';
-											setTimeout(function(){ btn.textContent = old; }, 1400);
-										});
-									}
-								});
-							})();
-							</script>
-						</td>
-					</tr>
-				</table>
-
-				<?php endif; ?>
-				<?php if ( 'general' === $active_tab ) : ?>
 				<h2><?php esc_html_e( 'Appearance & CSS Templater', 'starlight-jobs' ); ?></h2>
 				<p class="description"><?php esc_html_e( 'Customize the look of [job_board] without editing plugin files. Preset templates set sensible defaults that you can override below.', 'starlight-jobs' ); ?></p>
 				<table class="form-table" role="presentation">
@@ -690,7 +517,6 @@ class JB_Settings {
 						</td>
 					</tr>
 				</table>
-				<?php endif; ?>
 
 				<?php submit_button(); ?>
 			</form>
