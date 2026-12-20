@@ -1,5 +1,8 @@
 # Starlight Jobs
 
+> **Download:** [starlight-jobs.zip](https://github.com/remarkablepc/Starlight-Jobs/releases/latest/download/starlight-jobs.zip)  
+> *Install using the `starlight-jobs.zip` release asset rather than GitHub's "Code -> Download ZIP" button, which extracts into `Starlight-Jobs-main` instead of `starlight-jobs`.*
+
 **Starlight Jobs** (**Star** for 1-click `★` featured/pinned jobs + **Light** for fast, uncluttered performance) is a lightweight WordPress job board plugin (`starlight-jobs/`).
 
 ## Build & Quality Gates
