@@ -260,7 +260,14 @@ class JB_Importer {
 				</tr>
 				<tr>
 					<th><label for="jb_imp_att_url"><?php esc_html_e( 'Download / PDF URL', 'starlight-jobs' ); ?></label></th>
-					<td><input type="url" id="jb_imp_att_url" name="attachment_url" value="<?php echo esc_attr( $parsed['attachment_url'] ); ?>" class="large-text" /></td>
+					<td>
+						<div class="jb-media-field" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+							<input type="hidden" name="attachment_id" class="jb-media-id" value="" />
+							<input type="url" id="jb_imp_att_url" name="attachment_url" value="<?php echo esc_attr( $parsed['attachment_url'] ); ?>" class="regular-text jb-media-url" style="flex:1;min-width:260px;" />
+							<button type="button" class="button jb-media-pick-btn"><?php esc_html_e( 'Select / Upload File', 'starlight-jobs' ); ?></button>
+							<button type="button" class="button jb-media-clear-btn"><?php esc_html_e( 'Clear', 'starlight-jobs' ); ?></button>
+						</div>
+					</td>
 				</tr>
 				<tr>
 					<th><label for="jb_imp_deadline"><?php esc_html_e( 'Application Deadline', 'starlight-jobs' ); ?></label></th>
@@ -371,7 +378,14 @@ class JB_Importer {
 						</tr>
 						<tr>
 							<th><?php esc_html_e( 'Download / PDF URL', 'starlight-jobs' ); ?></th>
-							<td><input type="url" name="jobs[<?php echo absint( $i ); ?>][attachment_url]" value="<?php echo esc_attr( $item['attachment_url'] ); ?>" class="large-text" /></td>
+							<td>
+								<div class="jb-media-field" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+									<input type="hidden" name="jobs[<?php echo absint( $i ); ?>][attachment_id]" class="jb-media-id" value="" />
+									<input type="url" name="jobs[<?php echo absint( $i ); ?>][attachment_url]" value="<?php echo esc_attr( $item['attachment_url'] ); ?>" class="regular-text jb-media-url" style="flex:1;min-width:260px;" />
+									<button type="button" class="button jb-media-pick-btn"><?php esc_html_e( 'Select / Upload File', 'starlight-jobs' ); ?></button>
+									<button type="button" class="button jb-media-clear-btn"><?php esc_html_e( 'Clear', 'starlight-jobs' ); ?></button>
+								</div>
+							</td>
 						</tr>
 						<tr>
 							<th><?php esc_html_e( 'Cleaned Description', 'starlight-jobs' ); ?></th>
@@ -742,6 +756,10 @@ class JB_Importer {
 		update_post_meta( $post_id, '_jb_contact_email', isset( $data['contact_email'] ) ? sanitize_email( wp_unslash( $data['contact_email'] ) ) : '' );
 		update_post_meta( $post_id, '_jb_contact_phone', isset( $data['contact_phone'] ) ? sanitize_text_field( wp_unslash( $data['contact_phone'] ) ) : '' );
 		update_post_meta( $post_id, '_jb_apply_url', isset( $data['apply_url'] ) ? esc_url_raw( wp_unslash( $data['apply_url'] ) ) : '' );
+		$att_id_from_picker = isset( $data['attachment_id'] ) ? absint( $data['attachment_id'] ) : 0;
+		if ( $att_id_from_picker > 0 ) {
+			update_post_meta( $post_id, '_jb_attachment_id', $att_id_from_picker );
+		}
 		update_post_meta( $post_id, '_jb_attachment_url', isset( $data['attachment_url'] ) ? esc_url_raw( wp_unslash( $data['attachment_url'] ) ) : '' );
 		update_post_meta( $post_id, '_jb_deadline', isset( $data['deadline'] ) ? sanitize_text_field( wp_unslash( $data['deadline'] ) ) : '' );
 		$posted_date = ! empty( $data['posted_date'] ) ? sanitize_text_field( wp_unslash( $data['posted_date'] ) ) : gmdate( 'Y-m-d' );

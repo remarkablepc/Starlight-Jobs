@@ -23,6 +23,37 @@ jQuery(function ($) {
 		$('#jb_attachment_url').val('');
 	});
 
+	// Reusable Media Library picker for Importer (single & batch forms) and any .jb-media-field wrapper.
+	$(document).on('click', '.jb-media-pick-btn', function (e) {
+		e.preventDefault();
+		if (typeof wp === 'undefined' || !wp.media) {
+			return;
+		}
+		var $wrap = $(this).closest('.jb-media-field');
+		var frame = wp.media({
+			title: 'Select or Upload Job File (PDF / DOCX)',
+			button: { text: 'Use this file' },
+			multiple: false
+		});
+		frame.on('select', function () {
+			var attachment = frame.state().get('selection').first().toJSON();
+			$wrap.find('.jb-media-id').val(attachment.id || '');
+			$wrap.find('.jb-media-url').val(attachment.url || '');
+		});
+		frame.open();
+	});
+
+	$(document).on('click', '.jb-media-clear-btn', function (e) {
+		e.preventDefault();
+		var $wrap = $(this).closest('.jb-media-field');
+		$wrap.find('.jb-media-id').val('');
+		$wrap.find('.jb-media-url').val('');
+	});
+
+	$(document).on('input', '.jb-media-field .jb-media-url', function () {
+		$(this).closest('.jb-media-field').find('.jb-media-id').val('');
+	});
+
 	// One-click Position Filled toggle in WP Admin list table.
 	$(document).on('click', '.jb-toggle-filled-btn', function () {
 		var $btn = $(this);
@@ -91,7 +122,7 @@ jQuery(function ($) {
 	}
 
 	function adjustTabCount(bucket, delta) {
-		var $cnt = $('.subsubsub li.' + bucket + ' .jb-tab-count');
+		var $cnt = $('[data-jb-bucket="' + bucket + '"] .jb-tab-count');
 		if (!$cnt.length) {
 			return;
 		}
@@ -99,6 +130,20 @@ jQuery(function ($) {
 		$cnt.text(val);
 		if (bucket === 'jb_pending') {
 			$cnt.toggleClass('has-pending', val > 0);
+		}
+	}
+
+	// Pull WP's standalone .search-box cleanly inline onto the right side of .tablenav.top.
+	var $jbToolbar = $('.post-type-jb_listing #posts-filter > .tablenav.top');
+	var $jbSearch = $('.post-type-jb_listing #posts-filter > .search-box');
+	if ($jbToolbar.length && $jbSearch.length) {
+		$jbSearch.find('#post-search-input').attr('placeholder', 'Search jobs…');
+		$jbSearch.find('#search-submit').val('Search');
+		var $pages = $jbToolbar.find('.tablenav-pages').first();
+		if ($pages.length) {
+			$jbSearch.insertBefore($pages);
+		} else {
+			$jbToolbar.append($jbSearch);
 		}
 	}
 

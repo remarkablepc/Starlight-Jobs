@@ -43,6 +43,7 @@ class JB_Post_Type {
 		add_filter( 'bulk_actions-edit-' . self::POST_TYPE, array( __CLASS__, 'register_bulk_actions' ) );
 		add_filter( 'handle_bulk_actions-edit-' . self::POST_TYPE, array( __CLASS__, 'handle_bulk_actions' ), 10, 3 );
 		add_action( 'admin_notices', array( __CLASS__, 'bulk_action_notice' ) );
+		add_action( 'manage_posts_extra_tablenav', array( __CLASS__, 'render_inline_status_toolbar' ) );
 		add_action( 'manage_posts_extra_tablenav', array( __CLASS__, 'archived_purge_button' ) );
 		add_action( 'admin_post_jb_restore_job', array( __CLASS__, 'handle_restore_job' ) );
 		add_action( 'admin_post_jb_purge_archives', array( __CLASS__, 'handle_purge_archives' ) );
@@ -485,7 +486,8 @@ class JB_Post_Type {
 	 */
 	public static function enqueue_admin_assets( $hook ) {
 		$screen = get_current_screen();
-		if ( ! $screen || self::POST_TYPE !== $screen->post_type ) {
+		$is_importer = false !== strpos( (string) $hook, 'jb-import-text' );
+		if ( ! $is_importer && ( ! $screen || self::POST_TYPE !== $screen->post_type ) ) {
 			return;
 		}
 		wp_enqueue_media();
@@ -505,18 +507,29 @@ class JB_Post_Type {
 			. '.post-type-jb_listing .wp-list-table .column-jb_tax{width:24%;}'
 			. '.post-type-jb_listing .wp-list-table .column-jb_filled{width:118px;}'
 			. '.jb-pill-caret{font-size:10px;opacity:.75;margin-left:2px;}'
-			. '.post-type-jb_listing .subsubsub{display:flex;align-items:flex-end;gap:4px;flex-wrap:wrap;margin:12px 0 10px;padding:0 4px;border-bottom:1px solid #c3c4c7;float:none;width:100%;box-sizing:border-box;}'
-			. '.post-type-jb_listing .subsubsub li{display:inline-flex;margin:0;color:transparent;font-size:0;}'
-			. '.post-type-jb_listing .subsubsub li.jb_starred{margin-left:auto;margin-bottom:5px;}'
-			. '.jb-admin-tab{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:6px 6px 0 0;border:1px solid #c3c4c7;border-bottom:none;background:#e2e8f0;color:#475569;text-decoration:none;font-weight:600;font-size:13px;margin-bottom:-1px;transition:background .15s,color .15s;}'
-			. '.jb-admin-tab:hover{background:#f1f5f9;color:#0f172a;}'
-			. '.jb-admin-tab.is-active{background:#fff;color:#0f172a;border-top:3px solid #2563eb;padding-top:6px;border-bottom:1px solid #fff;}'
-			. '.jb-admin-tab.is-starred{border-radius:999px;border-bottom:1px solid #c3c4c7;padding:4px 12px;margin-bottom:0;background:#fff;font-size:12px;}'
-			. '.jb-admin-tab.is-starred.is-active{background:#f59e0b;color:#fff;border-color:#d97706;border-top:1px solid #d97706;padding-top:4px;}'
-			. '.jb-tab-count{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,.08);color:#334155;}'
-			. '.jb-admin-tab.is-active .jb-tab-count{background:#dbeafe;color:#1d4ed8;}'
+			. '.post-type-jb_listing .subsubsub{display:none;}'
+			. '.post-type-jb_listing #posts-filter>.search-box{float:none;margin:0 0 8px;display:flex;justify-content:flex-end;gap:4px;}'
+			. '.post-type-jb_listing .tablenav.top{display:flex;align-items:center;flex-wrap:wrap;gap:8px;height:auto;margin:12px 0 10px;padding:8px 10px;background:#fff;border:1px solid #dcdcde;border-radius:6px;box-shadow:0 1px 2px rgba(15,23,42,.04);}'
+			. '.post-type-jb_listing .tablenav.top br.clear{display:none;}'
+			. '.post-type-jb_listing .tablenav.top .alignleft.actions{float:none;display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;padding:0;margin:0;}'
+			. '.post-type-jb_listing .tablenav.top select,.post-type-jb_listing .tablenav.top .button{margin:0;}'
+			. '.post-type-jb_listing .tablenav.top .jb-toolbar-filters{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}'
+			. '.jb-seg-group{display:inline-flex;align-items:center;gap:2px;padding:2px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;}'
+			. '.jb-seg-item{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:4px;font-size:12.5px;font-weight:500;color:#475569;text-decoration:none;line-height:1.35;transition:background .15s,color .15s,box-shadow .15s;}'
+			. '.jb-seg-item:hover{color:#0f172a;background:rgba(255,255,255,.7);}'
+			. '.jb-seg-item.is-active{background:#fff;color:#0f172a;font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.12);}'
+			. '.jb-starred-toggle{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#475569;text-decoration:none;font-size:12.5px;font-weight:500;line-height:1.35;transition:all .15s;}'
+			. '.jb-starred-toggle:hover{border-color:#94a3b8;color:#0f172a;background:#f8fafc;}'
+			. '.jb-starred-toggle.is-active{background:#fef3c7;border-color:#f59e0b;color:#92400e;font-weight:600;}'
+			. '.jb-tab-count{display:inline-block;padding:0 6px;min-width:16px;text-align:center;border-radius:999px;font-size:11px;font-weight:600;line-height:17px;background:rgba(15,23,42,.07);color:#475569;}'
+			. '.jb-seg-item.is-active .jb-tab-count{background:#dbeafe;color:#1d4ed8;}'
 			. '.jb-tab-count.has-pending{background:#fef3c7;color:#92400e;}'
-			. '.jb-admin-tab.is-active .jb-tab-count.has-pending{background:#fde68a;color:#78350f;}'
+			. '.jb-seg-item.is-active .jb-tab-count.has-pending{background:#fde68a;color:#78350f;}'
+			. '.post-type-jb_listing .tablenav.top .search-box{float:none;margin:0 0 0 auto;display:inline-flex;align-items:center;gap:4px;height:auto;}'
+			. '.post-type-jb_listing .tablenav.top .search-box input[type="search"]{margin:0;width:185px;min-height:30px;height:30px;font-size:13px;}'
+			. '.post-type-jb_listing .tablenav.top .search-box .button{margin:0;min-height:30px;height:30px;line-height:28px;padding:0 10px;}'
+			. '.post-type-jb_listing .tablenav.top .tablenav-pages{float:none;margin:0 0 0 4px;display:inline-flex;align-items:center;height:auto;}'
+			. '.post-type-jb_listing .tablenav.top .tablenav-pages .displaying-num{margin:0;font-size:12px;color:#64748b;}'
 			. '#jb-row-context-menu{position:fixed;z-index:100100;min-width:190px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 10px 25px rgba(15,23,42,.18);padding:5px 0;display:none;font-size:13px;}'
 			. '.jb-ctx-item{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;padding:7px 14px;text-align:left;cursor:pointer;color:#1e293b;font-size:13px;line-height:1.3;}'
 			. '.jb-ctx-item:hover{background:#f1f5f9;color:#0f172a;}'
@@ -828,12 +841,29 @@ class JB_Post_Type {
 	}
 
 	/**
-	 * Render prominent Active / Pending / Archive / Starred tabs above the admin list table.
+	 * Suppress the default disconnected .subsubsub row; status views live inline in .tablenav.top.
 	 *
 	 * @param array $views Default WP views.
 	 * @return array
 	 */
 	public static function render_status_tabs( $views ) {
+		return array();
+	}
+
+	/**
+	 * Render inline segmented status filters (Active / Pending / Archive / Starred) inside .tablenav.top.
+	 *
+	 * @param string $which Top or bottom tablenav.
+	 */
+	public static function render_inline_status_toolbar( $which ) {
+		if ( 'top' !== $which ) {
+			return;
+		}
+		$screen = get_current_screen();
+		if ( ! $screen || self::POST_TYPE !== $screen->post_type ) {
+			return;
+		}
+
 		$counts   = wp_count_posts( self::POST_TYPE );
 		$active_n = isset( $counts->publish ) ? (int) $counts->publish : 0;
 		$pend_n   = isset( $counts->pending ) ? (int) $counts->pending : 0;
@@ -850,52 +880,42 @@ class JB_Post_Type {
 		$is_pend_tab   = ( 'pending' === $cur_status ) && ! $is_starred;
 		$is_arch_tab   = ( self::STATUS_ARCHIVED === $cur_status ) && ! $is_starred;
 
-		$tabs = array();
-
-		$tabs['jb_active'] = sprintf(
-			'<a href="%s" class="jb-admin-tab%s">%s <span class="jb-tab-count">%d</span></a>',
-			esc_url( add_query_arg( 'post_status', 'publish', $base_url ) ),
-			$is_active_tab ? ' is-active' : '',
-			esc_html__( 'Active', 'starlight-jobs' ),
-			$active_n
-		);
-
-		$tabs['jb_pending'] = sprintf(
-			'<a href="%s" class="jb-admin-tab%s">%s <span class="jb-tab-count%s">%d</span></a>',
-			esc_url( add_query_arg( 'post_status', 'pending', $base_url ) ),
-			$is_pend_tab ? ' is-active' : '',
-			esc_html__( 'Pending', 'starlight-jobs' ),
-			$pend_n > 0 ? ' has-pending' : '',
-			$pend_n
-		);
-
-		$tabs['jb_archive'] = sprintf(
-			'<a href="%s" class="jb-admin-tab%s">%s <span class="jb-tab-count">%d</span></a>',
-			esc_url( add_query_arg( 'post_status', self::STATUS_ARCHIVED, $base_url ) ),
-			$is_arch_tab ? ' is-active' : '',
-			esc_html__( 'Archive', 'starlight-jobs' ),
-			$arch_n
-		);
-
-		$starred_args = array( 'jb_starred' => '1', 'post_status' => 'publish' );
-		$tabs['jb_starred'] = sprintf(
-			'<a href="%s" class="jb-admin-tab is-starred%s">&#9733; %s</a>',
-			esc_url( $is_starred ? add_query_arg( 'post_status', 'publish', $base_url ) : add_query_arg( $starred_args, $base_url ) ),
-			$is_starred ? ' is-active' : '',
-			esc_html__( 'Starred Only', 'starlight-jobs' )
-		);
-
-		if ( $trash_n > 0 ) {
-			$tabs['trash'] = sprintf(
-				'<a href="%s" class="jb-admin-tab%s">%s <span class="jb-tab-count">%d</span></a>',
-				esc_url( add_query_arg( 'post_status', 'trash', $base_url ) ),
-				( 'trash' === $cur_status ) ? ' is-active' : '',
-				esc_html__( 'Trash', 'starlight-jobs' ),
-				$trash_n
+		$starred_url = $is_starred
+			? add_query_arg( 'post_status', 'publish', $base_url )
+			: add_query_arg(
+				array(
+					'jb_starred'  => '1',
+					'post_status' => 'publish',
+				),
+				$base_url
 			);
-		}
-
-		return $tabs;
+		?>
+		<div class="alignleft actions jb-toolbar-filters">
+			<div class="jb-seg-group" role="tablist" aria-label="<?php esc_attr_e( 'Job Status Filter', 'starlight-jobs' ); ?>">
+				<a href="<?php echo esc_url( add_query_arg( 'post_status', 'publish', $base_url ) ); ?>" class="jb-seg-item<?php echo $is_active_tab ? ' is-active' : ''; ?>" data-jb-bucket="jb_active">
+					<?php esc_html_e( 'Active', 'starlight-jobs' ); ?>
+					<span class="jb-tab-count"><?php echo (int) $active_n; ?></span>
+				</a>
+				<a href="<?php echo esc_url( add_query_arg( 'post_status', 'pending', $base_url ) ); ?>" class="jb-seg-item<?php echo $is_pend_tab ? ' is-active' : ''; ?>" data-jb-bucket="jb_pending">
+					<?php esc_html_e( 'Pending', 'starlight-jobs' ); ?>
+					<span class="jb-tab-count<?php echo $pend_n > 0 ? ' has-pending' : ''; ?>"><?php echo (int) $pend_n; ?></span>
+				</a>
+				<a href="<?php echo esc_url( add_query_arg( 'post_status', self::STATUS_ARCHIVED, $base_url ) ); ?>" class="jb-seg-item<?php echo $is_arch_tab ? ' is-active' : ''; ?>" data-jb-bucket="jb_archive">
+					<?php esc_html_e( 'Archive', 'starlight-jobs' ); ?>
+					<span class="jb-tab-count"><?php echo (int) $arch_n; ?></span>
+				</a>
+				<?php if ( $trash_n > 0 ) : ?>
+					<a href="<?php echo esc_url( add_query_arg( 'post_status', 'trash', $base_url ) ); ?>" class="jb-seg-item<?php echo ( 'trash' === $cur_status ) ? ' is-active' : ''; ?>" data-jb-bucket="trash">
+						<?php esc_html_e( 'Trash', 'starlight-jobs' ); ?>
+						<span class="jb-tab-count"><?php echo (int) $trash_n; ?></span>
+					</a>
+				<?php endif; ?>
+			</div>
+			<a href="<?php echo esc_url( $starred_url ); ?>" class="jb-starred-toggle<?php echo $is_starred ? ' is-active' : ''; ?>" title="<?php esc_attr_e( 'Toggle Starred / Featured jobs only', 'starlight-jobs' ); ?>">
+				&#9733; <?php esc_html_e( 'Starred', 'starlight-jobs' ); ?>
+			</a>
+		</div>
+		<?php
 	}
 
 	/**

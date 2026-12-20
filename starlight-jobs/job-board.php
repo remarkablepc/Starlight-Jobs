@@ -110,6 +110,9 @@ function jb_add_plugin_row_meta( $links, $file ) {
 
 		$links[] = $sponsor_link;
 		$links[] = $paypal_link;
+		if ( class_exists( 'JB_Updater' ) ) {
+			$links[] = '<a href="' . esc_url( JB_Updater::instance()->get_check_url() ) . '">' . esc_html__( 'Check for updates', 'starlight-jobs' ) . '</a>';
+		}
 	}
 	return $links;
 }

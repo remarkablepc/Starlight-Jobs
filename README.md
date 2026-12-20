@@ -1,18 +1,20 @@
 # Starlight Jobs
 
-> **Quick Download**: [Download Latest starlight-jobs.zip (v1.1.8)](https://github.com/remarkablepc/Starlight-Jobs/releases/latest/download/starlight-jobs.zip)  
-> *Always install using the official `starlight-jobs.zip` release asset. Do not use GitHub's green "Code → Download ZIP" button for WordPress installation, as GitHub names the inner folder `Starlight-Jobs-main`, which WordPress handles as an incompatible duplicate plugin.*
+**Starlight Jobs** (**Star** for 1-click `★` featured/pinned jobs + **Light** for fast, uncluttered performance) is a lightweight WordPress job board plugin (`starlight-jobs/`).
 
-**Starlight Jobs** (**Star** for 1-click `★` featured/pinned jobs + **Light** for fast, uncluttered performance) is a lightweight, zero-bloat WordPress job board plugin with categories, tags, Google Jobs JSON-LD schema, email-to-job intake, auto-archive, and a front-end submission modal.
+## Build & Quality Gates
 
-## Key Features
+Run a dry-run lint + test check (PHP lint, JS syntax check, and PHP unit tests):
 
-- **1-Click `★` Featured Pinning:** Star any job in the admin table to pin it to the top of its category with a `★ Featured` badge.
-- **1-Click Status Pill (`Open` / `Filled` / `Pending`):** Cycle job status directly in the table, with a native WordPress sidebar count badge for pending approvals.
-- **Slide-Out Drawer Editor:** Edit job details, posted date, deadline, status, and description in a fast slide-out drawer without loading Gutenberg.
-- **Email-to-Job Importer:** Automatically ingest job postings from email with sender whitelist controls.
-- **Google Jobs JSON-LD Schema:** Automatically outputs `JobPosting` structured data for open roles.
-- **Non-Destructive Auto-Archive + Purge:** Old or expired jobs move safely to `Archived` status with 1-click **Restore to Published** and **Purge All Archives** controls.
+```powershell
+powershell -NoProfile -File build.ps1 -DryRun
+```
+
+Build a release zip in `dist/starlight-jobs.zip` with a patch version bump:
+
+```powershell
+powershell -NoProfile -File build.ps1 -BumpPatch -NoCommit
+```
 
 ## Installation
 

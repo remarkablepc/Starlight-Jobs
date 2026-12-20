@@ -1,0 +1,9 @@
+dist/
+*.zip
+*.log
+.atc_state.json
+.phpunit.result.cache
+node_modules/
+vendor/
+.DS_Store
+Thumbs.db

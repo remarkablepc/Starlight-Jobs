@@ -44,6 +44,8 @@ class JB_Updater {
 		add_filter( 'plugins_api', array( $this, 'filter_plugins_api' ), 20, 3 );
 		add_filter( 'upgrader_post_install', array( $this, 'filter_upgrader_post_install' ), 10, 3 );
 		add_action( 'admin_init', array( $this, 'suppress_plugin_update_row_banner' ) );
+		add_action( 'admin_post_jb_check_updates', array( $this, 'handle_manual_check' ) );
+		add_action( 'admin_notices', array( $this, 'render_check_notice' ) );
 	}
 
 	/**
@@ -53,6 +55,65 @@ class JB_Updater {
 	 */
 	protected function get_basename() {
 		return plugin_basename( JB_PLUGIN_FILE );
+	}
+
+	/**
+	 * Build nonce-protected manual update check URL.
+	 *
+	 * @return string
+	 */
+	public function get_check_url() {
+		return wp_nonce_url( admin_url( 'admin-post.php?action=jb_check_updates' ), 'jb_check_updates' );
+	}
+
+	/**
+	 * Handle manual "Check for updates" request from Plugins screen.
+	 */
+	public function handle_manual_check() {
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			wp_die( esc_html__( 'You do not have permission to check for plugin updates.', 'starlight-jobs' ) );
+		}
+
+		check_admin_referer( 'jb_check_updates' );
+
+		delete_site_transient( self::TRANSIENT_KEY );
+		$release = $this->get_latest_release( true );
+		delete_site_transient( 'update_plugins' );
+
+		if ( ! $release || empty( $release['version'] ) ) {
+			$status = 'error';
+		} elseif ( version_compare( $release['version'], JB_VERSION, '>' ) ) {
+			$status = 'available';
+		} else {
+			$status = 'current';
+		}
+
+		wp_safe_redirect( add_query_arg( 'jb_update_check', $status, admin_url( 'plugins.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Render admin notice on Plugins screen after a manual update check.
+	 */
+	public function render_check_notice() {
+		global $pagenow;
+		if ( 'plugins.php' !== $pagenow || ! current_user_can( 'update_plugins' ) || empty( $_GET['jb_update_check'] ) ) {
+			return;
+		}
+
+		$status = sanitize_key( wp_unslash( $_GET['jb_update_check'] ) );
+		if ( 'available' === $status ) {
+			$release = $this->is_update_available();
+			$ver     = ( $release && ! empty( $release['version'] ) ) ? $release['version'] : '';
+			$msg     = $ver
+				? sprintf( esc_html__( 'Starlight Jobs update v%s is available.', 'starlight-jobs' ), esc_html( $ver ) )
+				: esc_html__( 'A Starlight Jobs update is available.', 'starlight-jobs' );
+			echo '<div class="notice notice-info is-dismissible"><p>' . $msg . '</p></div>';
+		} elseif ( 'current' === $status ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Starlight Jobs is up to date.', 'starlight-jobs' ) . '</p></div>';
+		} elseif ( 'error' === $status ) {
+			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Could not reach GitHub to check for Starlight Jobs updates. Please try again in a few minutes.', 'starlight-jobs' ) . '</p></div>';
+		}
 	}
 
 	/**
