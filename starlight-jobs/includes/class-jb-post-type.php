@@ -1101,7 +1101,7 @@ class JB_Post_Type {
 
 				<p style="margin-top:0;"><label><strong><?php esc_html_e( 'Job Title', 'starlight-jobs' ); ?></strong><br /><input type="text" id="jb-qe-title" class="large-text" /></label></p>
 
-				<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+				<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-bottom:12px;">
 					<p style="margin:0;"><label><strong><?php esc_html_e( 'Organization', 'starlight-jobs' ); ?></strong><br /><input type="text" id="jb-qe-org" style="width:100%;" /></label></p>
 					<p style="margin:0;"><label><strong><?php esc_html_e( 'Location', 'starlight-jobs' ); ?></strong><br /><input type="text" id="jb-qe-loc" style="width:100%;" /></label></p>
 					<p style="margin:0;"><label><strong><?php esc_html_e( 'Contact Email', 'starlight-jobs' ); ?></strong><br /><input type="email" id="jb-qe-email" style="width:100%;" /></label></p>

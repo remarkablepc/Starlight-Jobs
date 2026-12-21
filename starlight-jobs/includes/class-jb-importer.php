@@ -101,7 +101,7 @@ class JB_Importer {
 
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'Import Job Listings from Text', 'starlight-jobs' ); ?></h1>
+			<h1 class="wp-heading-inline">&#9733; <?php esc_html_e( 'Starlight — Import Job Listings', 'starlight-jobs' ); ?></h1>
 			<p class="description">
 				<?php esc_html_e( 'Paste raw text, emails, or existing job board content below. The parser strips formatting, extracts organization, role, location, email, phone, deadline, and links (including hyperlinks), and lets you review before publishing.', 'starlight-jobs' ); ?>
 			</p>

@@ -291,7 +291,7 @@ class JB_Settings {
 		$s = self::get_all();
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'Starlight Jobs Settings', 'starlight-jobs' ); ?></h1>
+			<h1 class="wp-heading-inline">&#9733; <?php esc_html_e( 'Starlight — Jobs Settings', 'starlight-jobs' ); ?></h1>
 			<p class="description">
 				<?php esc_html_e( 'Use shortcode [starlight_jobs] (or [job_board]) on any page. You can override the title per page with [starlight_jobs title="Custom Title"].', 'starlight-jobs' ); ?>
 			</p>
