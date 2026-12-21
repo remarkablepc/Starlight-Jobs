@@ -54,7 +54,7 @@ jb_assert( is_bool( JB_Settings::is_managed_host() ), 'Managed host check return
 jb_assert( '' === JB_Settings::get_from_header(), 'Blank From Email defers to WordPress / SMTP plugin default' );
 jb_assert( false !== strpos( JB_Settings::get_from_header( 'office@example.org' ), '<office@example.org>' ), 'Explicit From Email override builds From header' );
 
-// 6. GitHub updater, plugin row meta (Sponsor, Donate, inline update), and Settings action link.
+// 6. GitHub updater, standardized plugin row meta (Sponsor, Donate, conditional Check for updates), and Settings action link.
 set_site_transient(
 	JB_Updater::TRANSIENT_KEY,
 	array(
@@ -77,7 +77,13 @@ jb_assert( is_object( $api ) && 'Starlight Jobs' === $api->name && '9.9.9' === $
 $row_meta = jb_add_plugin_row_meta( array(), plugin_basename( JB_PLUGIN_FILE ) );
 $joined   = implode( ' ', $row_meta );
 jb_assert( false !== strpos( $joined, 'Sponsor on GitHub' ) && false !== strpos( $joined, 'utm_source=starlight-jobs' ), 'Row meta includes Sponsor on GitHub link' );
-jb_assert( false !== strpos( $joined, 'Donate via PayPal / Venmo' ) && false !== strpos( $joined, 'v9.9.9 Available' ), 'Row meta includes PayPal/Venmo donate & inline update badge' );
+jb_assert( false !== strpos( $joined, 'Donate via PayPal / Venmo' ), 'Row meta includes PayPal/Venmo donate link' );
+jb_assert( false === strpos( $joined, 'v9.9.9 Available' ) && false === strpos( $joined, 'View Notes' ), 'Row meta omits redundant inline update pill' );
+jb_assert( false === strpos( $joined, 'Check for updates' ), 'Row meta hides Check for updates when an update is available' );
+set_site_transient( JB_Updater::TRANSIENT_KEY, 'no_update' );
+$row_meta_current = jb_add_plugin_row_meta( array(), plugin_basename( JB_PLUGIN_FILE ) );
+$joined_current   = implode( ' ', $row_meta_current );
+jb_assert( false !== strpos( $joined_current, 'Check for updates' ), 'Row meta shows Check for updates when up to date' );
 $action_links = jb_add_plugin_action_links( array( '<a href="#">Deactivate</a>' ) );
 jb_assert( false !== strpos( $action_links[0] ?? '', 'page=jb-settings' ) && false !== strpos( $action_links[0] ?? '', 'Settings' ), 'Action links prepend Settings link' );
 delete_site_transient( JB_Updater::TRANSIENT_KEY );
