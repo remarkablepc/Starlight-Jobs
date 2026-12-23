@@ -2,6 +2,7 @@
 /**
  * Plugin Name:       Starlight Jobs
  * Plugin URI:        https://github.com/remarkablepc/Starlight-Jobs
+ * Update URI:        https://github.com/remarkablepc/Starlight-Jobs
  * Description:       Lightweight, zero-bloat WordPress job board (Star for featured/pinned jobs + Light for fast performance) with categories, tags, email-to-job importer, auto-archive + purge, posted date tracking, and a front-end submission modal.
  * Version:           1.1.11
  * Requires at least: 6.0
