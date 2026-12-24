@@ -42,6 +42,7 @@ class JB_Updater {
 	public function __construct() {
 		add_filter( 'site_transient_update_plugins', array( $this, 'filter_update_plugins' ) );
 		add_filter( 'plugins_api', array( $this, 'filter_plugins_api' ), 20, 3 );
+		add_filter( 'upgrader_source_selection', array( $this, 'filter_upgrader_source_selection' ), 10, 4 );
 		add_filter( 'upgrader_post_install', array( $this, 'filter_upgrader_post_install' ), 10, 3 );
 		add_action( 'admin_post_jb_check_updates', array( $this, 'handle_manual_check' ) );
 		add_action( 'admin_notices', array( $this, 'render_check_notice' ) );
@@ -293,6 +294,39 @@ class JB_Updater {
 	}
 
 	/**
+	 * Ensure extracted source folder inside temp dir is named `starlight-jobs` before installation.
+	 *
+	 * @param string      $source        File source location.
+	 * @param string      $remote_source Remote file source location.
+	 * @param WP_Upgrader $upgrader      WP_Upgrader instance.
+	 * @param array       $hook_extra    Extra arguments passed to hooked filters.
+	 * @return string
+	 */
+	public function filter_upgrader_source_selection( $source, $remote_source, $upgrader, $hook_extra = array() ) {
+		global $wp_filesystem;
+
+		if ( empty( $hook_extra['plugin'] ) || $this->get_basename() !== $hook_extra['plugin'] ) {
+			return $source;
+		}
+
+		$corrected_source = trailingslashit( $remote_source ) . 'starlight-jobs/';
+		if ( untrailingslashit( $source ) === untrailingslashit( $corrected_source ) ) {
+			return $source;
+		}
+
+		if ( ! $wp_filesystem ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			WP_Filesystem();
+		}
+
+		if ( $wp_filesystem && $wp_filesystem->move( $source, $corrected_source, true ) ) {
+			return $corrected_source;
+		}
+
+		return $source;
+	}
+
+	/**
 	 * Ensure extracted plugin folder is consistently named `starlight-jobs`.
 	 *
 	 * @param bool  $true       Install response.
@@ -304,7 +338,7 @@ class JB_Updater {
 		global $wp_filesystem;
 
 		if ( empty( $hook_extra['plugin'] ) || $this->get_basename() !== $hook_extra['plugin'] ) {
-			return $result;
+			return $true;
 		}
 
 		if ( ! $wp_filesystem ) {
@@ -312,10 +346,11 @@ class JB_Updater {
 			WP_Filesystem();
 		}
 
-		$proper_destination = WP_PLUGIN_DIR . '/starlight-jobs';
-		if ( $wp_filesystem && isset( $result['destination'] ) && $result['destination'] !== $proper_destination ) {
-			$wp_filesystem->move( $result['destination'], $proper_destination );
-			$result['destination'] = $proper_destination;
+		$proper_destination = untrailingslashit( WP_PLUGIN_DIR . '/starlight-jobs' );
+		$current_dest       = isset( $result['destination'] ) ? untrailingslashit( $result['destination'] ) : '';
+		if ( $wp_filesystem && '' !== $current_dest && $current_dest !== $proper_destination ) {
+			$wp_filesystem->move( $current_dest, $proper_destination, true );
+			$result['destination'] = trailingslashit( $proper_destination );
 		}
 
 		delete_site_transient( self::TRANSIENT_KEY );
